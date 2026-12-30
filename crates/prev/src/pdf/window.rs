@@ -295,6 +295,8 @@ pub struct PdfWindow {
     /// For image markup: the zoom and point to show first, handed to the
     /// viewer once the document is open.
     start_view: Option<(f32, (f32, f32))>,
+    /// Fixed initial zoom for a regular PDF, or None to fit width.
+    initial_zoom: Option<f32>,
     /// Where the page canvas and the page thumbnails were drawn, for
     /// placing drops.
     canvas_bounds: std::cell::Cell<iced::Rectangle>,
@@ -331,6 +333,10 @@ impl PdfWindow {
     }
 
     pub fn open(path: PathBuf) -> (Self, Task<Message>) {
+        Self::open_with_zoom(path, None)
+    }
+
+    pub fn open_with_zoom(path: PathBuf, initial_zoom: Option<f32>) -> (Self, Task<Message>) {
         let (handle, opened) = DocumentHandle::open(engine(), path.clone());
         let window = Self {
             path,
@@ -376,6 +382,7 @@ impl PdfWindow {
             fullscreen: false,
             image_mode: false,
             start_view: None,
+            initial_zoom,
             canvas_bounds: std::cell::Cell::default(),
             thumbnails_bounds: std::cell::Cell::default(),
             outgoing_pages: None,
@@ -1035,7 +1042,12 @@ impl PdfWindow {
             self.bookmarks = BookmarkStore::load_from(&store).get(&self.path).to_vec();
         }
         let outline = handle.outline();
-        self.state = State::Ready(Box::new(PdfViewer::new(handle, info, render_pool())));
+        self.state = State::Ready(Box::new(PdfViewer::new(
+            handle,
+            info,
+            render_pool(),
+            self.initial_zoom,
+        )));
         let outline = Task::perform(outline, |result| {
             Message::OutlineLoaded(flatten(result).unwrap_or_default())
         });

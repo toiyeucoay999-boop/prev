@@ -478,6 +478,12 @@ settings-input-language = 输入语言
 settings-input-language-system = 跟随键盘布局
 settings-input-language-note = 决定空文本框从哪一侧开始。你键入的文本保持其自身的方向。
 # The section for editing text files and Markdown's source.
+settings-pdf = PDF 阅读器
+settings-pdf-fit-width = 打开时适应宽度
+settings-pdf-fit-width-note = 新打开的 PDF 自动适应窗口宽度，而非使用固定缩放比例。
+settings-pdf-zoom = PDF 默认缩放
+settings-pdf-zoom-note = 关闭适应宽度时生效，仅影响新打开的 PDF。
+settings-pdf-zoom-value = { $percent }%
 settings-text-editor = 文本编辑器
 # The first entry of the editor's font list.
 settings-editor-font-system = 系统等宽字体

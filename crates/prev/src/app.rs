@@ -329,6 +329,8 @@ pub enum Message {
     /// The Markdown font's family, or empty for prev's own.
     DocumentFontSelected(String),
     VimModeToggled(bool),
+    PdfFitWidthOnOpenToggled(bool),
+    PdfDefaultZoomPercent(f32),
     /// The Updates row's buttons and the work they started.
     Update(ui::update::Event),
     /// The keyboard layout changed direction.
@@ -598,7 +600,8 @@ impl Prev {
         }
         let kind = filetype::detect_path(&path).map_err(|error| error.to_string());
         if matches!(kind, Ok(Some(FileKind::Pdf))) {
-            let (pdf, opening) = PdfWindow::open(path.clone());
+            let (pdf, opening) =
+                PdfWindow::open_with_zoom(path.clone(), self.settings.pdf_initial_zoom());
             let (id, opened) = self.open_window_with_id(Content::Document(Document {
                 path,
                 kind,
@@ -1271,6 +1274,15 @@ impl Prev {
             Message::CornerRadius(radius) => {
                 self.settings.corner_radius = radius;
                 ui::shape::set_surface(radius);
+                Task::none()
+            }
+            Message::PdfFitWidthOnOpenToggled(enabled) => {
+                self.settings.pdf_fit_width_on_open = enabled;
+                self.save_settings();
+                Task::none()
+            }
+            Message::PdfDefaultZoomPercent(percent) => {
+                self.settings.pdf_default_zoom_percent = percent.clamp(25.0, 300.0);
                 Task::none()
             }
             // Sliders save when let go, not on every step.

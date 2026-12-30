@@ -52,6 +52,10 @@ pub struct Settings {
     pub document_font: Option<String>,
     /// Edit text with vim's keys.
     pub vim_mode: bool,
+    /// Open new PDFs fitted to the window width instead of at a fixed zoom.
+    pub pdf_fit_width_on_open: bool,
+    /// Fixed initial PDF zoom in percent (25–300).
+    pub pdf_default_zoom_percent: f32,
     /// The share of a Markdown window's width the source takes beside the document, where the line between them was
     /// last left.
     pub source_share: f32,
@@ -108,6 +112,8 @@ impl Default for Settings {
             editor_font: None,
             document_font: None,
             vim_mode: false,
+            pdf_fit_width_on_open: false,
+            pdf_default_zoom_percent: 100.0,
             source_share: 0.5,
             outside_control: true,
             allowed_agents: Vec::new(),
@@ -171,6 +177,20 @@ impl Default for AskBefore {
 }
 
 impl Settings {
+    /// Sanitized fixed PDF zoom, including settings manually edited in TOML.
+    pub fn pdf_zoom_percent(&self) -> f32 {
+        if self.pdf_default_zoom_percent.is_finite() {
+            self.pdf_default_zoom_percent.clamp(25.0, 300.0)
+        } else {
+            100.0
+        }
+    }
+
+    /// The initial fixed zoom factor, or None to fit the viewport width.
+    pub fn pdf_initial_zoom(&self) -> Option<f32> {
+        (!self.pdf_fit_width_on_open).then(|| self.pdf_zoom_percent() / 100.0)
+    }
+
     /// The chosen language's tag, or `None` to follow the system.
     pub fn chosen_language(&self) -> Option<&str> {
         let tag = self.language.trim();
@@ -323,6 +343,34 @@ mod tests {
         let saved = std::fs::read_to_string(&path).unwrap();
         assert!(!saved.contains("assistant-models"));
         assert!(saved.contains("assistant-model = \"ollama-a\""));
+    }
+
+    #[test]
+    fn pdf_initial_zoom_defaults_validates_and_round_trips() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.pdf_initial_zoom(), Some(1.0));
+        // Existing TOML files lacking the new fields retain all other settings.
+        let old: Settings = toml::from_str("vim-mode = true").unwrap();
+        assert!(old.vim_mode);
+        assert_eq!(old.pdf_initial_zoom(), Some(1.0));
+        settings.pdf_default_zoom_percent = 125.0;
+        assert_eq!(settings.pdf_initial_zoom(), Some(1.25));
+        let serialized = toml::to_string(&settings).unwrap();
+        let loaded: Settings = toml::from_str(&serialized).unwrap();
+        assert_eq!(loaded.pdf_initial_zoom(), Some(1.25));
+        settings.pdf_fit_width_on_open = true;
+        assert_eq!(settings.pdf_initial_zoom(), None);
+        let serialized = toml::to_string(&settings).unwrap();
+        let loaded: Settings = toml::from_str(&serialized).unwrap();
+        assert_eq!(loaded.pdf_initial_zoom(), None);
+        assert_eq!(loaded.pdf_default_zoom_percent, 125.0);
+        settings.pdf_fit_width_on_open = false;
+        settings.pdf_default_zoom_percent = -10.0;
+        assert_eq!(settings.pdf_initial_zoom(), Some(0.25));
+        settings.pdf_default_zoom_percent = 999.0;
+        assert_eq!(settings.pdf_initial_zoom(), Some(3.0));
+        settings.pdf_default_zoom_percent = f32::NAN;
+        assert_eq!(settings.pdf_initial_zoom(), Some(1.0));
     }
 
     #[test]

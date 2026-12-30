@@ -270,14 +270,19 @@ pub struct PdfViewer {
 }
 
 impl PdfViewer {
-    pub fn new(handle: DocumentHandle, info: DocumentInfo, pool: Arc<RenderPool>) -> Self {
+    pub fn new(
+        handle: DocumentHandle,
+        info: DocumentInfo,
+        pool: Arc<RenderPool>,
+        initial_zoom: Option<f32>,
+    ) -> Self {
         let view = Area {
             x: 0.0,
             y: 0.0,
             width: 900.0,
             height: 700.0,
         };
-        let fit = Fit::Width;
+        let fit = initial_zoom.map_or(Fit::Width, Fit::Zoom);
         let zoom = layout::resolve_zoom(
             fit,
             ViewMode::Continuous,

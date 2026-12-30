@@ -513,6 +513,12 @@ settings-input-language = Input language
 settings-input-language-system = Follow the keyboard layout
 settings-input-language-note = Sets the side an empty text field starts on. Text you type keeps its own direction.
 # The section for editing text files and Markdown's source.
+settings-pdf = PDF reader
+settings-pdf-fit-width = Fit to width on open
+settings-pdf-fit-width-note = Fit new PDFs to the window width instead of using a fixed zoom.
+settings-pdf-zoom = Default PDF zoom
+settings-pdf-zoom-note = Used when fit to width is off. Applies to newly opened PDFs.
+settings-pdf-zoom-value = { $percent }%
 settings-text-editor = Text editor
 # The first entry of the editor's font list.
 settings-editor-font-system = System fixed width font

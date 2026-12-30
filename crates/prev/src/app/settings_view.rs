@@ -210,6 +210,25 @@ impl Prev {
             ),
             component::section(prev::fl!("settings-default-app")),
             self.default_app_view(),
+            component::section(prev::fl!("settings-pdf")),
+            switch_row(
+                prev::fl!("settings-pdf-fit-width"),
+                prev::fl!("settings-pdf-fit-width-note"),
+                self.settings.pdf_fit_width_on_open,
+                Message::PdfFitWidthOnOpenToggled,
+            ),
+            slider_row(
+                prev::fl!("settings-pdf-zoom"),
+                prev::fl!("settings-pdf-zoom-note"),
+                prev::fl!(
+                    "settings-pdf-zoom-value",
+                    percent = format!("{:.0}", self.settings.pdf_zoom_percent())
+                ),
+                25.0..=300.0,
+                self.settings.pdf_zoom_percent(),
+                5.0,
+                Message::PdfDefaultZoomPercent,
+            ),
             component::section(prev::fl!("settings-text-editor")),
             switch_row(
                 prev::fl!("settings-vim"),

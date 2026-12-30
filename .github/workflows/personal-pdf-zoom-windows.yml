@@ -1,0 +1,73 @@
+name: Build PDF zoom Windows test
+on:
+  workflow_dispatch:
+  push:
+    branches: [personal-pdf-zoom]
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rust 1.95
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          if ($LASTEXITCODE) { throw "rustup failed" }
+          rustup override set 1.95.0
+          rustc --version
+      - name: Pick the MSVC toolset for MuPDF
+        shell: pwsh
+        run: packaging\windows\msvc-toolset.ps1
+      - name: Point bindgen at clang's headers
+        shell: pwsh
+        run: packaging\windows\bindgen-headers.ps1
+      - name: Test saved zoom settings
+        run: cargo test --locked -p prev-store
+      - name: Build isolated development executable
+        shell: pwsh
+        run: |
+          Remove-Item Env:PREV_PRODUCTION -ErrorAction SilentlyContinue
+          cargo build --release --locked -p prev
+          if ($LASTEXITCODE) { throw "cargo build failed" }
+      - name: Check version
+        shell: pwsh
+        run: |
+          $run = Start-Process target\release\prev.exe -ArgumentList --version -Wait -PassThru -NoNewWindow -RedirectStandardOutput version.txt
+          $version = Get-Content -Raw version.txt
+          Write-Host $version
+          if ($run.ExitCode -ne 0 -or $version -notmatch '^prev 2\.5\.0') { throw "prev.exe --version failed" }
+      - name: Verify official portable base and package
+        shell: pwsh
+        run: |
+          $base = 'prev-2.5.0-x64-windows.zip'
+          Invoke-WebRequest 'https://github.com/scrambletools/prev/releases/download/v2.5.0/prev-2.5.0-x64-windows.zip' -OutFile $base
+          $expected = '3a0885599bb8093baf00023e35451ec7ba0e26b4b26966a07194912537cf1245'
+          if ((Get-FileHash $base -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw "Official ZIP checksum mismatch" }
+          Expand-Archive -LiteralPath $base -DestinationPath dist
+          if (!(Test-Path dist\prev.exe) -or !(Test-Path dist\heif.dll)) { throw "Unexpected official ZIP structure" }
+          Copy-Item target\release\prev.exe dist\prev.exe -Force
+          python -m pip install --quiet pefile
+          if ($LASTEXITCODE) { throw "pefile install failed" }
+          python packaging\windows\check-dlls.py dist
+          if ($LASTEXITCODE) { throw "DLL check failed" }
+          $zip = 'prev-2.5.0-pdf-zoom-dev-x64-windows.zip'
+          Compress-Archive -Path dist\* -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Set-Content -Encoding ascii "$zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prev-pdf-zoom-dev-x64
+          path: |
+            prev-2.5.0-pdf-zoom-dev-x64-windows.zip
+            prev-2.5.0-pdf-zoom-dev-x64-windows.zip.sha256
+            version.txt
+          if-no-files-found: error
+          retention-days: 7
