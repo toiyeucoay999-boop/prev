@@ -1,4 +1,4 @@
-name: Build PDF zoom Windows test
+name: Build PDF zoom Windows production
 on:
   workflow_dispatch:
   push:
@@ -31,10 +31,10 @@ jobs:
         run: packaging\windows\bindgen-headers.ps1
       - name: Test saved zoom settings
         run: cargo test --locked -p prev-store
-      - name: Build isolated development executable
+      - name: Build production executable
         shell: pwsh
         run: |
-          Remove-Item Env:PREV_PRODUCTION -ErrorAction SilentlyContinue
+          $env:PREV_PRODUCTION = '1'
           cargo build --release --locked -p prev
           if ($LASTEXITCODE) { throw "cargo build failed" }
       - name: Check version
@@ -43,7 +43,7 @@ jobs:
           $run = Start-Process target\release\prev.exe -ArgumentList --version -Wait -PassThru -NoNewWindow -RedirectStandardOutput version.txt
           $version = Get-Content -Raw version.txt
           Write-Host $version
-          if ($run.ExitCode -ne 0 -or $version -notmatch '^prev 2\.5\.0') { throw "prev.exe --version failed" }
+          if ($run.ExitCode -ne 0 -or $version -notmatch '^prev 2\.5\.0 \([0-9a-f]{7,12}\)') { throw "prev.exe --version failed" }
       - name: Verify official portable base and package
         shell: pwsh
         run: |
@@ -58,16 +58,16 @@ jobs:
           if ($LASTEXITCODE) { throw "pefile install failed" }
           python packaging\windows\check-dlls.py dist
           if ($LASTEXITCODE) { throw "DLL check failed" }
-          $zip = 'prev-2.5.0-pdf-zoom-dev-x64-windows.zip'
+          $zip = 'prev-2.5.0-pdf-zoom-production-x64-windows.zip'
           Compress-Archive -Path dist\* -DestinationPath $zip
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           "$hash  $zip" | Set-Content -Encoding ascii "$zip.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: prev-pdf-zoom-dev-x64
+          name: prev-pdf-zoom-production-x64
           path: |
-            prev-2.5.0-pdf-zoom-dev-x64-windows.zip
-            prev-2.5.0-pdf-zoom-dev-x64-windows.zip.sha256
+            prev-2.5.0-pdf-zoom-production-x64-windows.zip
+            prev-2.5.0-pdf-zoom-production-x64-windows.zip.sha256
             version.txt
           if-no-files-found: error
           retention-days: 7
